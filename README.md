@@ -7,9 +7,9 @@ Native GGML & CUDA runtime for **CertLeech** — a **100% Data-Free (calibration
 With [`Qwen4-35B-A3B-CertLeech-2.26bpw.gguf`](https://huggingface.co/bubble666-ai/Qwen4-35B-A3B-CertLeech-GGUF) (`23.71 GB`), all **40 MoE layers (10,240 experts = 32.2B MoE params, `2.258 bpw` expert weight bit-rate / `9.10 GB`)** plus all GPU non-expert weights (`Q8_0`) fit on a **single 15–16 GiB NVIDIA GPU** (`10.84 GiB` GPU weight buffer — **`5.9×` smaller GPU weight buffer** than Original BF16's `64.36 GiB`, excluding host RAM PLE & KV cache, `0/120` expert tensors on CPU) while keeping `per_layer_token_embd` (`Q4_0`, `10.73 GiB`) and `token_embd` (`Q8_0`, `0.50 GiB`) in host RAM (`11.23 GiB` host buffer).
 
 > **Release Candidate Status (`v1.0-rc1`):**
-> - **Independent Coding Gate (`Phase 37C`, `MBPP+ 261`):** **PASSED** vs `CertLeech_BASE` (`+1.53 pp [−1.15, +4.21]`) and `CertLeech_V1` (`−0.77 pp [−3.83, +2.30]`); prior `Phase 37B` (`N=100`) remains separately recorded as `HOLD`. On the same 261 tasks, scores across `CertLeech` (`197/261`), `Unsloth UD-IQ1_M` (`200/261`), `AtomicChat AD-IQ1` (`192/261`), and `Original BF16` (`190/261`) were close with no statistically proven superiority or equivalence.
-> - **Single 15 GiB Tesla T4 Eager CLI Verification (`Phase 38A`, `sm_75` `llama-completion`):** **6/6 PASSED** (`2K: 41.6/39.7 tok/s`, `8K: 38.0/37.9 tok/s`, `32K: 35.8 tok/s`, `128K [125.7K tokens]: 33.1 tok/s`, `GPU1 = 0.0 MiB`).
-> - **Remaining Pre-GA Item:** Clean-environment **`llama-server`** + `run_16gb_server.sh` verification on Tesla T4 (`Phase 38B`).
+> - **Independent Unseen Coding Gate (`MBPP+ 261`):** **PASSED** non-inferiority vs. quantized BF16-dense/PLE (`+1.53 pp [−1.15, +4.21]`) and Q4-PLE/BF16-dense (`−0.77 pp [−3.83, +2.30]`) baselines; a prior disjoint `N = 100` split remains separately recorded as `HOLD` due to CI width. On the same 261 tasks, scores across `CertLeech` (`197/261`), `Unsloth UD-IQ1_M` (`200/261`), `AtomicChat AD-IQ1` (`192/261`), and `Original BF16` (`190/261`) were close with no statistically proven superiority or equivalence.
+> - **Single 15 GiB Tesla T4 Eager CLI Verification (`sm_75` `llama-completion`):** **6/6 PASSED** (`2K: 41.6/39.7 tok/s`, `8K: 38.0/37.9 tok/s`, `32K: 35.8 tok/s`, `128K [125.7K tokens]: 33.1 tok/s`, `GPU1 = 0.0 MiB`).
+> - **Remaining Pre-GA Item:** Clean-environment **`llama-server`** + `run_16gb_server.sh` verification on Tesla T4.
 
 ---
 
@@ -44,7 +44,7 @@ cd llama-certleech
 # Or target multiple architectures:
 # CUDA_ARCHES="75;80;86;89;90;120" ./scripts/build_cuda.sh
 ```
-*(Prebuilt multi-arch CUDA 12.8 binaries for `sm_75;80;86;89;90;120` are built automatically by `.github/workflows/build-release.yml`.)*
+*(Prebuilt multi-arch CUDA 12.8 binaries for `sm_75;80;86;89;90;120` are defined in `.github/workflows/build-release.yml`.)*
 
 ### 2. Run OpenAI-Compatible Server on a 16 GiB GPU
 ```bash
@@ -65,13 +65,13 @@ CTX=131072 KV=q8_0 ./scripts/run_16gb_server.sh /path/to/Qwen4-35B-A3B-CertLeech
 ```
 
 > **Why `--load-mode none --lazy-mode off`?**
-> `per_layer_token_embd` (`10.73 GiB` in `Q4_0`) resides in host memory. Default `mmap` + `lazy_mode=auto` causes on-demand major page faults for unseen vocabulary tokens. Eager loading reads the table sequentially into host RAM once at startup (`~11.86 GiB` peak process `VmHWM`) and eliminates runtime major faults (`0/0 majflt` on 16 fresh prompts in Phase 36E).
+> `per_layer_token_embd` (`10.73 GiB` in `Q4_0`) resides in host memory. Default `mmap` + `lazy_mode=auto` causes on-demand major page faults for unseen vocabulary tokens. Eager loading reads the table sequentially into host RAM once at startup (`~11.86 GiB` peak process `VmHWM`) and eliminates runtime major faults (`0/0 majflt` on 16 fresh unseen prompts on T4).
 
 ---
 
 ## Audited Summary Tables
 
-### 1. Single 15 GiB Tesla T4 Eager CLI Verification (`sm_75`, Distributable `llama-completion`, Phase 38A)
+### 1. Single 15 GiB Tesla T4 Eager CLI Verification (`sm_75`, Distributable `llama-completion`)
 | Test (`--load-mode none --lazy-mode off`, `GPU1 = 0.0 MiB`) | Exact Input Tokens | Startup-to-Prefill | Prefill Speed | Decode Speed (`127t`) | Peak `GPU0` VRAM | Free `GPU0` VRAM | Peak `VmHWM` | `rc / timeout` |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | `2K` diverse (2 runs, `f16` KV) | `1,776` | `~110 s` | `136.9 / 133.7 tok/s` | **`41.60 / 39.70 tok/s`** | `11.78 GiB` | `2.78 GiB` | `11.86 GiB` | `0 / False` |
@@ -79,9 +79,9 @@ CTX=131072 KV=q8_0 ./scripts/run_16gb_server.sh /path/to/Qwen4-35B-A3B-CertLeech
 | `32K` (`q8_0` KV) | `31,376` | `~113 s` | `132.6 tok/s` | **`35.76 tok/s`** | `12.00 GiB` | `2.57 GiB` | `11.86 GiB` | `0 / False` |
 | **`128K` (`q8_0` KV)** | **`125,676`** | **`~463 s`** | **`131.3 tok/s`** (`~16 min`) | **`33.12 tok/s`** | **`13.27 GiB`** | **`1.29 GiB`** | **`11.92 GiB`** | **`0 / False`** |
 
-*(Notes: (1) Phase 38A verifies the `llama-completion` CLI only; `llama-server` T4 verification is Phase 38B. (2) Sustained `40 tok/s` is **not** established. (3) `0/0` post-READY major page faults apply specifically to the 16 fresh short prompts at `ctx=2K` in Phase 36E [`39.04 tok/s` aggregate decode, `35.97 tok/s` E2E, `410 ms` TTFT after READY]; Phase 38A records cumulative whole-process `majflt`. (4) `32K/128K` runs repeat 16 technical paragraphs to test capacity & speed, not retrieval accuracy. On RTX PRO 6000 Blackwell `sm_120`, `CertLeech` decodes at `~147 tok/s`.)*
+*(Notes: (1) The runs above verify the `llama-completion` CLI only; clean-environment `llama-server` T4 verification is pending `v1.0` GA. (2) Sustained `40 tok/s` is **not** established. (3) `0/0` post-READY major page faults apply specifically to the controlled 16-prompt unseen test at `ctx=2K` [`39.04 tok/s` aggregate decode, `35.97 tok/s` E2E, `410 ms` TTFT after READY]; the CLI runs above record cumulative whole-process `majflt`. (4) `32K/128K` runs repeat 16 technical paragraphs to test capacity & speed, not retrieval accuracy. On RTX PRO 6000 Blackwell `sm_120`, `CertLeech` decodes at `~147 tok/s`.)*
 
-### 2. Quality Comparison on Identical `llama.cpp b13702` Engine (Phases 37, 37C, 37D, 37E)
+### 2. Quality Comparison on Identical `llama.cpp b13702` Engine
 | Model (`Qwen4-35B-A3B`) | Method | GPU Weight Buffer | File Size | **`MBPP+ 261` Strict (Unseen)** ↑ | `C4_300` PPL ↓ | `WT2_120` PPL ↓ | `MATH-500` (64) ↑ |
 |---|---|---:|---:|---:|---:|---:|---:|
 | `Original BF16` *(Ref)* | Full Precision | `64.36 GiB` | `112.81 GB` | 190 / 261 (`72.8%`) | — | — | — |
@@ -90,24 +90,24 @@ CTX=131072 KV=q8_0 ./scripts/run_16gb_server.sh /path/to/Qwen4-35B-A3B-CertLeech
 | `AtomicChat AD-IQ1` | `imatrix` NoMTP | `13.32 GiB` | **`20.35 GB`** | 192 / 261 (`73.6%`) | `12.33` | `6.99` | 43 / 64 |
 
 - **Paired 95% CI on `MBPP+ 261` (strict EOS-only, `max_new=1024`, Linux namespace runner with 7/7 isolation probes, `261/261` canonical pass, `0/20` false pass on wrong-code controls):**
-  - `CertLeech − Original BF16`: `+2.68 pp [−1.15, +6.51]` (`p=0.26`) — scores close; neither superiority nor equivalence established (`37E` measured coding only, no fresh BF16 NLL).
+  - `CertLeech − Original BF16`: `+2.68 pp [−1.15, +6.51]` (`p=0.26`) — scores close; neither superiority nor equivalence established (BF16 reference measured coding only, no fresh BF16 NLL).
   - `CertLeech − Unsloth UD-IQ1_M`: `−1.15 pp [−4.98, +2.30]` (`p=0.68`) — scores close; neither superiority nor equivalence established.
   - `CertLeech − AtomicChat AD-IQ1`: `+1.92 pp [−1.92, +5.75]` (`p=0.42`) with `2.48 GiB` less GPU weight buffer.
 - **Transparent Trade-offs:** `Unsloth UD-IQ1_M` achieves lower text perplexity (`C4`/`WT2`) and smaller GPU weight buffer (`9.35` vs `10.84 GiB`) via `imatrix` dynamic per-layer bit allocation and runs on stock `llama.cpp`. `CertLeech` (`2.258 bpw` MoE experts) is 100% Data-Free and scored close to `Unsloth` and `Original BF16` on `MBPP+ 261` coding.
 
 <details>
-<summary><b>Internal Ablation & Governance Audit Trail (Phases 37, 37B, 37C)</b></summary>
+<summary><b>Ablation & Non-Inferiority Audit Summary (For Researchers)</b></summary>
 
-- **Phase 37C (`MBPP+ 261`, strictly independent of 37B & 32B):** `BASE = 193`, `V1 = 199`, `V2 = 197` → **PASSED** (`V2 − BASE = +1.53 pp [-1.15, +4.21]`; `V2 − V1 = -0.77 pp [-3.83, +2.30]`, both `>= -6.00 pp`).
-- **Phase 37B (`MBPP+ 100`, disjoint):** `BASE = 69`, `V1 = 75`, `V2 = 74` → kept separately as **`HOLD`** (`V2 − BASE` PASSED `[0.0, +11.0] pp`; `V2 − V1` `4W/5L`, `CI95 = [-7.0, +5.0] pp`).
-- **Phase 37 Text NLL vs `CertLeech_BASE` (quantized P1/E, not BF16):** `C4_300` `Δ = -0.000519 [-0.00185, +0.00080]`, `WT2_120` `Δ = -0.001066 [-0.00379, +0.00162]` (PASSED `<= +0.0050`). Repeated `HumanEval+ 64` (overlapping Phase 30A/32E TF): `BASE=55`, `V1=60`, `V2=56`, `Unsloth=55`, `AtomicChat=56`.
+- **Independent `MBPP+ 261` confirmatory check (disjoint from the 100-problem split & reserved dev IDs):** BF16-dense/PLE `193`, Q4-PLE/BF16-dense `199`, this release `197` → **PASSED** (`+1.53 pp [-1.15, +4.21]` and `-0.77 pp [-3.83, +2.30]`, both `>= -6.00 pp`).
+- **Disjoint `MBPP+ 100` check:** BF16-dense/PLE `69`, Q4-PLE/BF16-dense `75`, this release `74` → kept separately as **`HOLD`** (vs BF16-dense/PLE PASSED `[0.0, +11.0] pp`; vs Q4-PLE/BF16-dense `4W/5L`, `CI95 = [-7.0, +5.0] pp`).
+- **Text NLL vs. quantized BF16-dense/PLE baseline (not full BF16):** `C4_300` `Δ = -0.000519 [-0.00185, +0.00080]`, `WT2_120` `Δ = -0.001066 [-0.00379, +0.00162]` (PASSED `<= +0.0050`). Repeated `HumanEval+ 64` (overlapping earlier teacher-forcing runs): BF16-dense/PLE `55`, Q4-PLE/BF16-dense `60`, this release `56`, `Unsloth 55`, `AtomicChat 56`.
 
 </details>
 
 ---
 
 ## Current Limitations & Hardware Verification Scope
-- **Hardware Tested:** Verified on **Linux x86_64** with **NVIDIA Tesla T4 (`sm_75`)** and **NVIDIA RTX PRO 6000 Blackwell (`sm_120`)** only (`llama-completion` verified in Phase 38A; `llama-server` T4 check tracked in Phase 38B). Other NVIDIA architectures (`sm_80/86/89/90`) and **Windows (`scripts/run_16gb_server.ps1`)** are not yet hardware-verified.
+- **Hardware Tested:** Verified on **Linux x86_64** with **NVIDIA Tesla T4 (`sm_75`)** and **NVIDIA RTX PRO 6000 Blackwell (`sm_120`)** only (`llama-completion` CLI verified on T4; clean-environment `llama-server` T4 check is in progress prior to `v1.0` GA). Other NVIDIA architectures (`sm_80/86/89/90`) and **Windows (`scripts/run_16gb_server.ps1`)** are not yet hardware-verified.
 - **Backends:** Currently supports **NVIDIA CUDA (`sm_75+`)** and **x86_64 CPU** only. Apple Metal, AMD ROCm/Vulkan, and mobile backends are not yet implemented.
 - **Custom Fork Required:** Requires `llama-certleech` binaries (not yet upstreamed into stock `llama.cpp`).
 - **Host RAM Requirement:** Requires `>= 16–24 GiB` free host RAM for eager loading of `per_layer_token_embd` (`10.73 GiB`) + `token_embd` (`0.50 GiB`).
