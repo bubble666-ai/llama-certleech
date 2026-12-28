@@ -2,12 +2,12 @@
 
 Native GGML & CUDA runtime for **CertLeech** — a **100% Data-Free (calibration-free)** 24-dimensional Leech lattice ($\Lambda_{24}$) vector quantization format (`2.258 bpw` for MoE experts), built as a minimal, reproducible patchset on top of [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`b13702`, commit `9c6a37dab2ee86d34a054ec69a984fc26c108d56`).
 
-With [`Qwen4-35B-A3B-CertLeech-2.26bpw.gguf`](https://huggingface.co/bubble666-ai/Qwen4-35B-A3B-CertLeech-GGUF) (`23.71 GB`), all **40 MoE layers (10,240 experts = 32.2B MoE params, `9.10 GB`)** plus all GPU non-expert weights (`Q8_0`) fit on a **single 15–16 GiB NVIDIA GPU** (`10.84 GiB` GPU weight buffer — **`5.9×` smaller than Original BF16's `64.36 GiB`**, `0/120` expert tensors on CPU) while keeping `per_layer_token_embd` (`Q4_0`, `10.73 GiB`) and `token_embd` (`Q8_0`, `0.50 GiB`) in host RAM (`11.23 GiB` host buffer).
+With [`Qwen4-35B-A3B-CertLeech-2.26bpw.gguf`](https://huggingface.co/bubble666-ai/Qwen4-35B-A3B-CertLeech-GGUF) (`23.71 GB`), all **40 MoE layers (10,240 experts = 32.2B MoE params, `2.258 bpw` expert weight bit-rate / `9.10 GB`)** plus all GPU non-expert weights (`Q8_0`) fit on a **single 15–16 GiB NVIDIA GPU** (`10.84 GiB` GPU weight buffer — **`5.9×` smaller GPU weight buffer** than Original BF16's `64.36 GiB`, excluding host RAM PLE & KV cache, `0/120` expert tensors on CPU) while keeping `per_layer_token_embd` (`Q4_0`, `10.73 GiB`) and `token_embd` (`Q8_0`, `0.50 GiB`) in host RAM (`11.23 GiB` host buffer).
 
 > **Release Candidate Status (`v1.0-rc1`):**
-> - **Independent Coding Gate (`Phase 37C`, `MBPP+ 261`, Isolated Linux Kernel Container):** **PASSED** (`197/261 = 75.5%` vs Original BF16 `190/261 = 72.8%`; vs Unsloth `UD-IQ1_M` `200/261 = 76.6%`).
-> - **Single 15 GiB Tesla T4 Eager CLI Verification (`Phase 38A`, `sm_75` Distributable Binary):** **6/6 PASSED** (`2K: 40.7 tok/s`, `8K: 37.9 tok/s`, `32K: 35.8 tok/s`, `128K [125.7K tokens]: 33.1 tok/s`, `GPU1 = 0.0 MiB`).
-> - **Remaining Pre-GA Item:** Clean-environment `llama-server` + `run_16gb_server.sh` smoke test on Tesla T4 (`Phase 38B`).
+> - **Independent Coding Gate (`Phase 37C`, `MBPP+ 261`):** **PASSED** vs `CertLeech_BASE` (`+1.53 pp [−1.15, +4.21]`) and `CertLeech_V1` (`−0.77 pp [−3.83, +2.30]`); prior `Phase 37B` (`N=100`) remains separately recorded as `HOLD`. On the same 261 tasks, scores across `CertLeech` (`197/261`), `Unsloth UD-IQ1_M` (`200/261`), `AtomicChat AD-IQ1` (`192/261`), and `Original BF16` (`190/261`) were close with no statistically proven superiority or equivalence.
+> - **Single 15 GiB Tesla T4 Eager CLI Verification (`Phase 38A`, `sm_75` `llama-completion`):** **6/6 PASSED** (`2K: 41.6/39.7 tok/s`, `8K: 38.0/37.9 tok/s`, `32K: 35.8 tok/s`, `128K [125.7K tokens]: 33.1 tok/s`, `GPU1 = 0.0 MiB`).
+> - **Remaining Pre-GA Item:** Clean-environment **`llama-server`** + `run_16gb_server.sh` verification on Tesla T4 (`Phase 38B`).
 
 ---
 
@@ -69,29 +69,29 @@ CTX=131072 KV=q8_0 ./scripts/run_16gb_server.sh /path/to/Qwen4-35B-A3B-CertLeech
 
 ## Audited Summary Tables
 
-### 1. Single 15 GiB Tesla T4 Eager Verification (`sm_75`, Distributable `llama-completion`, Phase 38A)
-| Test (`--load-mode none --lazy-mode off`, `GPU1 = 0.0 MiB`) | Exact Input Tokens | Prefill Speed | Decode Speed (`127t`) | Peak `GPU0` VRAM | Free `GPU0` VRAM | Peak `VmHWM` | `rc / timeout` |
-|---|---:|---:|---:|---:|---:|---:|---|
-| `2K` diverse (2 runs, `f16` KV) | `1,776` | `136.9 / 133.7 tok/s` | **`41.60 / 39.70 tok/s`** | `11.78 GiB` | `2.78 GiB` | `11.86 GiB` | `0 / False` |
-| `8K` diverse (2 runs, `f16` KV) | `7,676` | `130.3 / 130.3 tok/s` | **`37.98 / 37.91 tok/s`** | `11.78 GiB` | `2.78 GiB` | `11.86 GiB` | `0 / False` |
-| `32K` (`q8_0` KV) | `31,376` | `132.6 tok/s` | **`35.76 tok/s`** | `12.00 GiB` | `2.57 GiB` | `11.86 GiB` | `0 / False` |
-| **`128K` (`q8_0` KV)** | **`125,676`** | **`131.3 tok/s`** | **`33.12 tok/s`** | **`13.27 GiB`** | **`1.29 GiB`** | **`11.92 GiB`** | **`0 / False`** |
+### 1. Single 15 GiB Tesla T4 Eager CLI Verification (`sm_75`, Distributable `llama-completion`, Phase 38A)
+| Test (`--load-mode none --lazy-mode off`, `GPU1 = 0.0 MiB`) | Exact Input Tokens | Startup-to-Prefill | Prefill Speed | Decode Speed (`127t`) | Peak `GPU0` VRAM | Free `GPU0` VRAM | Peak `VmHWM` | `rc / timeout` |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `2K` diverse (2 runs, `f16` KV) | `1,776` | `~110 s` | `136.9 / 133.7 tok/s` | **`41.60 / 39.70 tok/s`** | `11.78 GiB` | `2.78 GiB` | `11.86 GiB` | `0 / False` |
+| `8K` diverse (2 runs, `f16` KV) | `7,676` | `~110–113 s` | `130.3 / 130.3 tok/s` | **`37.98 / 37.91 tok/s`** | `11.78 GiB` | `2.78 GiB` | `11.86 GiB` | `0 / False` |
+| `32K` (`q8_0` KV) | `31,376` | `~113 s` | `132.6 tok/s` | **`35.76 tok/s`** | `12.00 GiB` | `2.57 GiB` | `11.86 GiB` | `0 / False` |
+| **`128K` (`q8_0` KV)** | **`125,676`** | **`~463 s`** | **`131.3 tok/s`** (`~16 min`) | **`33.12 tok/s`** | **`13.27 GiB`** | **`1.29 GiB`** | **`11.92 GiB`** | **`0 / False`** |
 
-*(In Phase 36E, 16 fresh unseen short prompts at `ctx=2K` measured `39.04 tok/s` aggregate decode [`38.40–39.83`, does not claim "40 tok/s sustained"], `35.97 tok/s` E2E, `410 ms` TTFT after READY, `0/0` runtime major faults. `32K/128K` runs repeat 16 technical paragraphs to test capacity & speed, not retrieval accuracy. On RTX PRO 6000 Blackwell `sm_120`, `CertLeech 2.26b` decodes at `~147 tok/s`.)*
+*(Notes: (1) Phase 38A verifies the `llama-completion` CLI only; `llama-server` T4 verification is Phase 38B. (2) Sustained `40 tok/s` is **not** established. (3) `0/0` post-READY major page faults apply specifically to the 16 fresh short prompts at `ctx=2K` in Phase 36E [`39.04 tok/s` aggregate decode, `35.97 tok/s` E2E, `410 ms` TTFT after READY]; Phase 38A records cumulative whole-process `majflt`. (4) `32K/128K` runs repeat 16 technical paragraphs to test capacity & speed, not retrieval accuracy. On RTX PRO 6000 Blackwell `sm_120`, `CertLeech` decodes at `~147 tok/s`.)*
 
 ### 2. Quality Comparison on Identical `llama.cpp b13702` Engine (Phases 37, 37C, 37D, 37E)
 | Model (`Qwen4-35B-A3B`) | Method | GPU Weight Buffer | File Size | **`MBPP+ 261` Strict (Unseen)** ↑ | `C4_300` PPL ↓ | `WT2_120` PPL ↓ | `MATH-500` (64) ↑ |
 |---|---|---:|---:|---:|---:|---:|---:|
 | `Original BF16` *(Ref)* | Full Precision | `64.36 GiB` | `112.81 GB` | 190 / 261 (`72.8%`) | — | — | — |
-| **`CertLeech 2.26b`** | **Data-Free $\Lambda_{24}$** | **`10.84 GiB`** | **`23.71 GB`** | **197 / 261 (`75.5%`)** | `12.29` | `6.93` | **46 / 64** |
+| **`CertLeech` (`2.258 bpw` experts)** | **Data-Free $\Lambda_{24}$** | **`10.84 GiB`** | **`23.71 GB`** | **197 / 261 (`75.5%`)** | `12.29` | `6.93` | **46 / 64** |
 | `Unsloth UD-IQ1_M` | `imatrix` Dynamic | **`9.35 GiB`** | `22.35 GB` | **200 / 261 (`76.6%`)** | **`11.61`** | **`6.15`** | 45 / 64 |
 | `AtomicChat AD-IQ1` | `imatrix` NoMTP | `13.32 GiB` | **`20.35 GB`** | 192 / 261 (`73.6%`) | `12.33` | `6.99` | 43 / 64 |
 
-- **Paired 95% CI on `MBPP+ 261` (strict EOS-only, isolated Linux kernel container):**
-  - `CertLeech vs Original BF16`: `+2.68 pp [-1.15, +6.51]` (`p=0.26`) — full coding retention at `5.9×` less GPU weights.
-  - `CertLeech vs Unsloth UD-IQ1_M`: `-1.15 pp [-4.98, +2.30]` (`p=0.68`).
-  - `CertLeech vs AtomicChat AD-IQ1`: `+1.92 pp [-1.92, +5.75]` (`p=0.42`) with `2.48 GiB` less GPU weight memory.
-- **Transparent Trade-offs:** `Unsloth UD-IQ1_M` achieves lower text perplexity (`C4`/`WT2`) and smaller GPU weight buffer (`9.35` vs `10.84 GiB`) via `imatrix` dynamic per-layer bit allocation and runs on stock `llama.cpp`. `CertLeech 2.26b` is 100% Data-Free and closely tracks `Unsloth` on unseen coding and math.
+- **Paired 95% CI on `MBPP+ 261` (strict EOS-only, `max_new=1024`, Linux namespace runner with 7/7 isolation probes, `261/261` canonical pass, `0/20` false pass on wrong-code controls):**
+  - `CertLeech − Original BF16`: `+2.68 pp [−1.15, +6.51]` (`p=0.26`) — scores close; neither superiority nor equivalence established (`37E` measured coding only, no fresh BF16 NLL).
+  - `CertLeech − Unsloth UD-IQ1_M`: `−1.15 pp [−4.98, +2.30]` (`p=0.68`) — scores close; neither superiority nor equivalence established.
+  - `CertLeech − AtomicChat AD-IQ1`: `+1.92 pp [−1.92, +5.75]` (`p=0.42`) with `2.48 GiB` less GPU weight buffer.
+- **Transparent Trade-offs:** `Unsloth UD-IQ1_M` achieves lower text perplexity (`C4`/`WT2`) and smaller GPU weight buffer (`9.35` vs `10.84 GiB`) via `imatrix` dynamic per-layer bit allocation and runs on stock `llama.cpp`. `CertLeech` (`2.258 bpw` MoE experts) is 100% Data-Free and scored close to `Unsloth` and `Original BF16` on `MBPP+ 261` coding.
 
 <details>
 <summary><b>Internal Ablation & Governance Audit Trail (Phases 37, 37B, 37C)</b></summary>
