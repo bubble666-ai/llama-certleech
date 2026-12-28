@@ -1,6 +1,6 @@
 # `llama-certleech` (`v1.0`)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bubble666-ai/llama-certleech/blob/main/notebooks/CertLeech_T4_Colab_Kaggle.ipynb) [![Open In Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/bubble666-ai/llama-certleech/blob/main/notebooks/CertLeech_T4_Colab_Kaggle.ipynb)
+[![Technical Report on alphaXiv](https://img.shields.io/badge/Paper-alphaXiv-b31b1b.svg)](https://www.alphaxiv.org/abs/2612.certleech-data-free-leech-lattice-quantization) [![Hugging Face Model](https://img.shields.io/badge/%F0%9F%A4%97%20Model-certleech%2FQwen4--35B--A3B-ffd21e)](https://huggingface.co/certleech/Qwen4-35B-A3B-CertLeech-GGUF) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bubble666-ai/llama-certleech/blob/main/notebooks/CertLeech_T4_Colab_Kaggle.ipynb) [![Open In Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/bubble666-ai/llama-certleech/blob/main/notebooks/CertLeech_T4_Colab_Kaggle.ipynb)
 
 Native GGML & CUDA runtime for **CertLeech** — a **100% Data-Free (calibration-free)** 24-dimensional Leech lattice ($\Lambda_{24}$) vector quantization format (`2.258 bpw` for MoE experts), built as a minimal, reproducible patchset on top of [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`b13702`, commit `9c6a37dab2ee86d34a054ec69a984fc26c108d56`).
 
@@ -130,6 +130,9 @@ CTX=131072 KV=q8_0 ./run_16gb_server.sh /path/to/Qwen4-35B-A3B-CertLeech-2.26bpw
 - **Host RAM Requirement:** Requires `>= 16–24 GiB` free host RAM for eager loading of `per_layer_token_embd` (`10.73 GiB`) + `token_embd` (`0.50 GiB`).
 
 ---
+
+## Related Work & Citation
+Following lattice vector quantization advances including **QuIP#** ($E_8$, Tseng et al., 2024) and Qualcomm AI Research's **LLVQ** ($\Lambda_{24}$ + Spherical GPTQ with second-order Hessian calibration, [van der Ouderaa et al., arXiv:2603.11021](https://arxiv.org/abs/2603.11021)), **CertLeech** explores a **100% data-free, Hessian-free** $\Lambda_{24}/\mathcal{G}_{24}$ design paired with native GGML/CUDA v2 inference kernels inside `llama.cpp`. See the [Technical Report on alphaXiv](https://www.alphaxiv.org/abs/2612.certleech-data-free-leech-lattice-quantization) for full mathematical details and audits.
 
 ## License
 Apache 2.0 (matching `Qwen/Qwen4-35B-A3B` base model; upstream `llama.cpp` components retain their MIT license).
