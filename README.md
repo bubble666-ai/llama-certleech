@@ -39,9 +39,9 @@ With [`Qwen4-35B-A3B-CertLeech-2.26bpw.gguf`](https://huggingface.co/certleech/Q
 ### 1. Option A — Download Verified Prebuilt Linux `sm_75` Binary (`v1.0`, `67.05 MB`)
 Verified on Ubuntu 24.04 (`GLIBC >= 2.39`, CUDA 13.0, Tesla T4 `sm_75`):
 ```bash
-curl -L -o llama-certleech-v1.0-linux-x64-sm75-cuda130.tar.gz \
-  https://github.com/bubble666-ai/llama-certleech/releases/download/v1.0/llama-certleech-v1.0-linux-x64-sm75-cuda130.tar.gz
-mkdir -p llama-certleech-bin && tar -xzf llama-certleech-v1.0-linux-x64-sm75-cuda130.tar.gz -C llama-certleech-bin
+curl -L -o llama-certleech-v1.0-bin-ubuntu-cuda-13.0-sm75-x64.tar.gz \
+  https://github.com/bubble666-ai/llama-certleech/releases/download/v1.0/llama-certleech-v1.0-bin-ubuntu-cuda-13.0-sm75-x64.tar.gz
+mkdir -p llama-certleech-bin && tar -xzf llama-certleech-v1.0-bin-ubuntu-cuda-13.0-sm75-x64.tar.gz -C llama-certleech-bin
 cd llama-certleech-bin
 ```
 
