@@ -1,0 +1,9 @@
+llama.cpp/
+dist/
+build/
+*.gguf
+*.clq
+*.tar.gz
+__pycache__/
+*.pyc
+.DS_Store
