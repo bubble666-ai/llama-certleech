@@ -3,9 +3,10 @@
 Native GGML & CUDA runtime for **CertLeech (`P1/E`)** — a **100% Data-Free (calibration-free)** 24-dimensional Leech lattice ($\Lambda_{24}$) vector quantization format (`2.258 bpw` for MoE experts), built as a minimal, reproducible patchset on top of [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`b13702`, commit `9c6a37dab2ee86d34a054ec69a984fc26c108d56`).
 
 > **Release Candidate Status (`v1.0-rc1`):**
-> Locked `P1/E` weights (`V2`) and native CUDA v2 kernels are audited on single Tesla T4 (`sm_75`) and RTX PRO 6000 Blackwell (`sm_120`). Two pre-GA items are explicitly tracked below:
-> 1. **Phase 37B (`MBPP+ 100` Independent Code Gate):** `V2 vs BASE` **PASSED** (`74/100 vs 69/100`, `+5.0 pp`, `CI95=[0.0, +11.0] pp`), while `V2 vs V1` was `74/100 vs 75/100` (`4W/5L`, `-1.0 pp`, `McNemar p=1.0000`, `CI95=[-7.0, +5.0] pp`) — missing the strict pre-registered `-6.00 pp` lower-CI95 bound by `1.0 pp` due to `N=100` sample width (`MBPP100_INDEPENDENT_CODE_GATE_HOLD`).
-> 2. **Phase 38A (Distributable `sm_75` Eager `8K/32K/128K` Audit on Single T4):** Pending Kaggle T4 execution (`llama-completion --load-mode none --lazy-mode off`).
+> Locked `P1/E` weights (`V2`) and native CUDA v2 kernels are audited on single Tesla T4 (`sm_75`) and RTX PRO 6000 Blackwell (`sm_120`).
+> - **Independent Coding Gate (`Phase 37C`, `MBPP+ 261`, Isolated Linux Kernel Container):** **PASSED** (`V2 vs BASE: +1.53 pp, CI95=[-1.15, +4.21] pp`; `V2 vs V1: -0.77 pp, CI95=[-3.83, +2.30] pp`; prior `Phase 37B` `N=100` remains separately recorded as `HOLD`).
+> - **5-Model Unseen Coding Benchmark (`Phase 37D`, `MBPP+ 261`):** Data-Free `CertLeech_V2` (`197/261 = 75.48%`) closely tracks calibrated `Unsloth_UD_IQ1_M` (`200/261 = 76.63%`, `CI95=[-4.98, +2.30] pp`) and leads `AtomicChat_AD_IQ1` (`192/261 = 73.56%`, `CI95=[-1.92, +5.75] pp`).
+> - **Pending Pre-GA Hardware Checks:** Single-T4 eager CLI (`Phase 38A`, running) and distributable `llama-server` launcher verification (`Phase 38B`).
 
 With `Qwen4-35B-A3B-CertLeech-P1E-V2-Q4PLE-Q8Dense.gguf` (`23.71 GB`), all **40 MoE layers (10,240 experts = 32.2B MoE params, `9.10 GB`)** plus all GPU non-expert weights (`Q8_0`) fit on a **single 15–16 GiB NVIDIA GPU** (`10.835 GiB` GPU weight buffer, `11.62 GiB` peak VRAM at `2K`, **`0/120` expert tensors on CPU**) while keeping `per_layer_token_embd` (`Q4_0`, `10.73 GiB`) and `token_embd` (`Q8_0`, `0.50 GiB`) in host RAM (`11.232 GiB` host model buffer).
 
@@ -61,6 +62,10 @@ CTX=131072 KV=q8_0 ./scripts/run_16gb_server.sh /path/to/Qwen4-35B-A3B-CertLeech
 
 ## Audited Benchmarks (`Qwen4-35B-A3B-CertLeech-P1E-V2`)
 
+![5-Model Strictly Unseen Coding (MBPP+ 261) and 16 GiB Memory vs Text PPL Trade-off](assets/coding_and_tradeoff_comparison.png)
+
+![Single 15 GiB Tesla T4 Throughput Progression and Context Capacity](assets/t4_16gb_performance_profile.png)
+
 ### 1. Single-GPU Performance (Real Single Tesla T4 — `15,360 MiB`, `sm_75`, `GPU1 = 0.0 MiB`)
 | Test Condition (`V2`, Single Tesla T4) | Load Mode | Decode `tok/s` | E2E `tok/s` (incl. prefill) | TTFT (after READY) | Peak `GPU0` VRAM | Peak Proc `VmHWM` | Major Faults |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -69,20 +74,27 @@ CTX=131072 KV=q8_0 ./scripts/run_16gb_server.sh /path/to/Qwen4-35B-A3B-CertLeech
 | `128K` near-capacity (`125,715` real input tokens, `q8_0` KV, Phase 36D) | `mmap` (repeated text) | **35.00** (`pp=140.13`) | — | — | **13.25 GiB** (`1,343 MiB` free) | 11.20 GiB | 0 |
 | `256K` allocation-only probe (`503` input tokens, `q4_0` KV, Phase 36D) | `mmap` (alloc only) | 40.78 | — | — | 13.48 GiB (`1,105 MiB` free) | 11.20 GiB | 3 |
 
-*(Important notes: (1) All 16/16 fresh short prompts under eager mode measured `38.40–39.83 tok/s` — this does **not** claim "40 tok/s sustained". (2) `128K` / `256K` runs above used `mmap` with repeated text to verify memory capacity & throughput, not long-context retrieval accuracy; eager `8K/32K/128K` verification with the distributable `llama-completion` binary is tracked in Phase 38A. (3) On RTX PRO 6000 Blackwell `sm_120`, `V2` measured `~145–151 tok/s` decode.)*
+*(Important notes: (1) All 16/16 fresh short prompts under eager mode measured `38.40–39.83 tok/s` — this does **not** claim "40 tok/s sustained". (2) `128K` / `256K` runs above used `mmap` with repeated text to verify memory capacity & throughput, not long-context retrieval accuracy; eager `8K/32K/128K` CLI verification is running in Phase 38A and `llama-server` verification in Phase 38B. (3) On RTX PRO 6000 Blackwell `sm_120`, `V2` measured `~145–151 tok/s` decode.)*
 
-### 2. Independent Unseen Code Gate (`MBPP+ 100`, Phase 37B — Real Linux Kernel Sandbox)
-Evaluated on **100 strictly unseen `evalplus/mbppplus` tasks** (`rev=b2d74c91...`, `seed=3702`, **0% overlap with HumanEval and 0% overlap with Phases 1–37**) inside an isolated Linux kernel sandbox (`unshare -rn` + `prlimit`, 5/5 adversarial isolation checks + `100/100` canonical solutions verified before GPU execution, `temp=0`, 2x deterministic, EOS-only with `truncated = 0` strict scoring):
+### 2. Independent Confirmatory Code Gate & 5-Model Head-to-Head (`MBPP+ 261`, Phases 37C & 37D)
+Evaluated on **261 strictly unseen `evalplus/mbppplus` tasks** (`rev=b2d74c91...`, **0% overlap with Phase 37B's 100 tasks, 0% overlap with Phase 32B's 20 reserved dev tasks, 0% overlap with HumanEval**) inside a full Linux kernel container sandbox (`unshare -rnm --pid --fork --mount-proc` + `tmpfs` over host paths + `prlimit`, verified before GPU inference with 7/7 adversarial isolation checks, `261/261` canonical positive controls, and `20/20` deliberately wrong negative controls with `0` false passes). All 5 models ran on the identical `llama.cpp b13702` binary (`temp=0`, `2x` deterministic, EOS-only `truncated=0` strict scoring):
 
-| Model (`llama.cpp b13702`, Blackwell) | `MBPP+ 100` Strict | Raw Content | Truncated | Mean Decode |
-|---|---:|---:|---:|---:|
-| `CertLeech_BASE` (P1/E experts, BF16 PLE & Dense) | 69 / 100 | 71 / 100 | 9 | 119.82 tok/s |
-| `CertLeech_V1` (P1/E experts, Q4_0 PLE, BF16 Dense) | 75 / 100 | 75 / 100 | 7 | 119.72 tok/s |
-| **`CertLeech_V2` (P1/E experts, Q4_0 PLE, Q8_0 Dense)** | **74 / 100** | **74 / 100** | **8** | **146.05 tok/s** |
+| Model (`llama.cpp b13702`, Blackwell) | Method | GPU Weight Buffer | File Size | **`MBPP+ 261` Strict** | Raw Content | Truncated | Mean Decode |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `Unsloth_UD_IQ1_M` | `imatrix` Dynamic | **`9.352 GiB`** | 22.35 GB | **200 / 261** (`76.63%`) | 202 / 261 | 28 | 174.04 tok/s |
+| `CertLeech_V1` (Q4 PLE, BF16 Dense) | Data-Free `2.26b` | 12.834 GiB | 26.33 GB | **199 / 261** (`76.25%`) | 206 / 261 | 31 | 120.20 tok/s |
+| **`CertLeech_V2` (Q4 PLE, Q8 Dense)** | **Data-Free `2.26b`** | **10.835 GiB** | **23.71 GB** | **197 / 261** (`75.48%`) | **199 / 261** | **29** | **147.11 tok/s** |
+| `CertLeech_BASE` (BF16 PLE & Dense) | Data-Free `2.26b` | 12.834 GiB | 55.77 GB | 193 / 261 (`73.95%`) | 196 / 261 | 33 | 120.38 tok/s |
+| `AtomicChat_AD_IQ1` | `imatrix` NoMTP | 13.316 GiB | **20.35 GB** | 192 / 261 (`73.56%`) | 195 / 261 | 34 | 160.48 tok/s |
 
-- **`V2 vs BASE`:** `74 vs 69` (`7W / 2L`, `+5.0 pp`, `CI95 = [0.0, +11.0] pp`, `McNemar p = 0.1797`) → **PASSES** (`>= -6.00 pp`).
-- **`V1 vs BASE`:** `75 vs 69` (`7W / 1L`, `+6.0 pp`, `CI95 = [+1.0, +12.0] pp`, `McNemar p = 0.0703`) → **PASSES**.
-- **`V2 vs V1`:** `74 vs 75` (`4W / 5L`, `-1.0 pp`, `CI95 = [-7.0, +5.0] pp`, `McNemar p = 1.0000`) → **`HOLD` (`MBPP100_INDEPENDENT_CODE_GATE_HOLD`)** under the strict pre-registered `-6.00 pp` lower-CI95 rule (`-7.0 < -6.0` due to `N=100` bootstrap width). The Phase 37 HumanEval+ `0W/4L` drop did not recur on independent `MBPP+ 100`, though strict CI95 non-inferiority vs `V1` requires a larger independent sample (`Phase 37C`).
+- **Pre-Registered Phase 37C Gate (`N = 261`, strict lower `CI95 >= -6.00 pp`, no `p > 0.05` pass):** **PASSED (`MBPP261_37C_INDEPENDENT_CODE_GATE_PASSED`)**
+  - `V2 vs BASE`: `197 vs 193` (`9W / 5L`, `+1.53 pp`, `CI95 = [-1.15, +4.21] pp`, `McNemar p = 0.4240`) → **PASS**
+  - `V2 vs V1`: `197 vs 199` (`7W / 9L`, `-0.77 pp`, `CI95 = [-3.83, +2.30] pp`, `McNemar p = 0.8036`) → **PASS**
+  - `V1 vs BASE`: `199 vs 193` (`9W / 3L`, `+2.30 pp`, `CI95 = [-0.38, +4.98] pp`, `McNemar p = 0.1460`) → **PASS**
+- **Head-to-Head Competitor Comparisons (`Phase 37D`, `N = 261`):**
+  - `CertLeech_V2 vs Unsloth_UD_IQ1_M`: `197 vs 200` (`10W / 13L`, `-1.15 pp`, `CI95 = [-4.98, +2.30] pp`, `McNemar p = 0.6776`).
+  - `CertLeech_V2 vs AtomicChat_AD_IQ1`: `197 vs 192` (`15W / 10L`, `+1.92 pp`, `CI95 = [-1.92, +5.75] pp`, `McNemar p = 0.4244`).
+- **Separate Prior `Phase 37B` Disclosure (`MBPP+ 100`):** Disjoint `N = 100` gate scored `BASE = 69`, `V1 = 75`, `V2 = 74` (`V2 vs BASE` PASSED `[0.0, +11.0] pp`; `V2 vs V1` `4W/5L`, `CI95 = [-7.0, +5.0] pp` → `HOLD` at `-6.0 pp` due to `N = 100` width). Kept separate from confirmatory `Phase 37C`. *(Descriptive combined `37B + 37C = 361`, non-confirmatory: `BASE = 262`, `V1 = 274`, `V2 = 271`.)*
 
 ### 3. Same-Engine 16 GiB-Class Comparison & Text NLL Gate (Phase 37, Same `llama.cpp b13702` Binary)
 All 5 models evaluated deterministically (`temp=0`, 2x verified). **Reference & overlap disclosure:** NLL gates compare `V2` against `CertLeech_BASE` (quantized `P1/E` experts with BF16 PLE/Dense, **not** original unquantized BF16). `C4_300` (`113,213` pred tokens), `WT2_120` (`61,320` pred tokens), and `MATH_64` are unseen; **`CODE_64` (`HumanEval+`) is a repeated subset** (all 64 task IDs appeared in prior Phase 30A generation and Phase 32E teacher forcing), so `CODE_64` and `Pooled 128` below are **not** independent unseen gates (see Phase 37B above for independent code evaluation):
