@@ -1,5 +1,8 @@
 # `llama-certleech` (`v1.0-rc1`)
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bubble666-ai/llama-certleech/blob/main/notebooks/CertLeech_T4_Colab_Kaggle.ipynb)
+[![Open In Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/bubble666-ai/llama-certleech/blob/main/notebooks/CertLeech_T4_Colab_Kaggle.ipynb)
+
 Native GGML & CUDA runtime for **CertLeech** — a **100% Data-Free (calibration-free)** 24-dimensional Leech lattice ($\Lambda_{24}$) vector quantization format (`2.258 bpw` for MoE experts), built as a minimal, reproducible patchset on top of [`llama.cpp`](https://github.com/ggml-org/llama.cpp) (`b13702`, commit `9c6a37dab2ee86d34a054ec69a984fc26c108d56`).
 
 With [`Qwen4-35B-A3B-CertLeech-2.26bpw.gguf`](https://huggingface.co/bubble666-ai/Qwen4-35B-A3B-CertLeech-GGUF) (`23.71 GB`), all **40 MoE layers (10,240 experts = 32.2B MoE params, `2.258 bpw` expert weight bit-rate / `9.10 GB`)** plus all GPU non-expert weights (`Q8_0`) fit on a **single 15–16 GiB NVIDIA GPU** (`10.84 GiB` GPU weight buffer — **`5.9×` smaller GPU weight buffer** than Original BF16's `64.36 GiB`, excluding host RAM PLE & KV cache, `0/120` expert tensors on CPU) while keeping `per_layer_token_embd` (`Q4_0`, `10.73 GiB`) and `token_embd` (`Q8_0`, `0.50 GiB`) in host RAM (`11.23 GiB` host buffer).

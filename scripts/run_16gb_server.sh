@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# One-command launcher for Qwen4-35B-A3B-CertLeech-P1E-V2 on a single 16 GiB NVIDIA GPU.
+# One-command launcher for Qwen4-35B-A3B-CertLeech-2.26bpw.gguf on a single 16 GiB NVIDIA GPU.
 # Usage:
-#   ./run_16gb_server.sh /path/to/Qwen4-35B-A3B-CertLeech-P1E-V2-Q4PLE-Q8Dense.gguf
+#   ./run_16gb_server.sh /path/to/Qwen4-35B-A3B-CertLeech-2.26bpw.gguf
 #   CTX=131072 KV=q8_0 ./run_16gb_server.sh /path/to/model.gguf
 
-MODEL_PATH="${1:?Provide path to Qwen4-35B-A3B-CertLeech-P1E-V2-Q4PLE-Q8Dense.gguf}"
+MODEL_PATH="${1:?Provide path to Qwen4-35B-A3B-CertLeech-2.26bpw.gguf}"
 BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ ! -x "${BIN_DIR}/llama-server" ] && [ -x "${BIN_DIR}/../llama.cpp/build/bin/llama-server" ]; then
   BIN_DIR="${BIN_DIR}/../llama.cpp/build/bin"
